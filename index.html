@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EchoRoom</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .scrollbar-thin::-webkit-scrollbar {
+            width: 8px;
+        }
+        .scrollbar-thin::-webkit-scrollbar-track {
+            background: #1a202c;
+        }
+        .scrollbar-thin::-webkit-scrollbar-thumb {
+            background: #2d3748;
+            border-radius: 4px;
+        }
+        .scrollbar-thin::-webkit-scrollbar-thumb:hover {
+            background: #4a5568;
+        }
+        .message-hover:hover .message-timestamp {
+            display: inline;
+        }
+        .message-timestamp {
+            display: none;
+        }
+        .online-indicator {
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0% {
+                box-shadow: 0 0 0 0 rgba(72, 187, 120, 0.7);
+            }
+            70% {
+                box-shadow: 0 0 0 10px rgba(72, 187, 120, 0);
+            }
+            100% {
+                box-shadow: 0 0 0 0 rgba(72, 187, 120, 0);
+            }
+        }
+        .message-new {
+            animation: slideIn 0.3s ease-out;
+        }
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        .status-indicator {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            position: absolute;
+            bottom: 0;
+            right: 0;
+            border: 2px solid #1a202c;
+        }
+        .status-online { background: #48bb78; }
+        .gradient-bg {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .message-own {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .btn-primary:hover {
+            background: linear-gradient(135deg, #5a67d8 0%, #6b46c1 100%);
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-100 h-screen overflow-hidden">
+    <!-- Login Screen -->
+    <div id="loginScreen" class="flex items-center justify-center h-full bg-gray-900">
+        <div class="bg-gray-800 p-8 rounded-lg shadow-lg w-full max-w-md">
+            <h1 class="text-2xl font-bold mb-6 text-center">EchoRoom</h1>
+            <div class="mb-4 p-3 gradient-bg rounded text-sm">
+                <i class="fas fa-wifi mr-2"></i>Real-time Chat Active - Works across browser tabs!
+            </div>
+            
+            <!-- Login Form -->
+            <div id="loginForm">
+                <div class="mb-4">
+                    <label class="block text-sm font-medium mb-2">Username</label>
+                    <input type="text" id="loginUsername" class="w-full px-3 py-2 bg-gray-700 rounded focus:outline-none focus:ring-2 focus:ring-purple-500" placeholder="Enter your username">
+                </div>
+                <div class="mb-6">
+                    <label class="block text-sm font-medium mb-2">Password</label>
+                    <input type="password" id="loginPassword" class="w-full px-3 py-2 bg-gray-700 rounded focus:outline-none focus:ring-2 focus:ring-purple-500" placeholder="Enter your password">
+                </div>
+                <button onclick="login()" class="w-full btn-primary text-white font-bold py-2 px-4 rounded transition duration-200 mb-4">
+                    Login
+                </button>
+                <p class="text-center text-sm">
+                    Don't have an account? <a href="#" onclick="toggleForm()" class="text-purple-400 hover:underline">Sign Up</a>
+                </p>
+            </div>
+            
+            <!-- Sign Up Form -->
+            <div id="signupForm" class="hidden">
+                <div class="mb-4">
+                    <label class="block text-sm font-medium mb-2">Username</label>
+                    <input type="text" id="signupUsername" class="w-full px-3 py-2 bg-gray-700 rounded focus:outline-none focus:ring-2 focus:ring-purple-500" placeholder="Choose a username">
+                    <div id="usernameError" class="text-red-500 text-xs mt-1 hidden">This username is already taken</div>
+                </div>
+                <div class="mb-4">
+                    <label class="block text-sm font-medium mb-2">Password</label>
+                    <input type="password" id="signupPassword" class="w-full px-3 py-2 bg-gray-700 rounded focus:outline-none focus:ring-2 focus:ring-purple-500" placeholder="Choose a password">
+                </div>
+                <div class="mb-6">
+                    <label class="block text-sm font-medium mb-2">Confirm Password</label>
+                    <input type="password" id="confirmPassword" class="w-full px-3 py-2 bg-gray-700 rounded focus:outline-none focus:ring-2 focus:ring-purple-500" placeholder="Confirm your password">
+                    <div id="passwordError" class="text-red-500 text-xs mt-1 hidden">Passwords do not match</div>
+                </div>
+                <button onclick="signup()" class="w-full btn-primary text-white font-bold py-2 px-4 rounded transition duration-200 mb-4">
+                    Sign Up
+                </button>
+                <p class="text-center text-sm">
+                    Already have an account? <a href="#" onclick="toggleForm()" class="text-purple-400 hover:underline">Login</a>
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Chat App -->
+    <div id="chatApp" class="hidden flex flex-col h-full">
+        <!-- Header -->
+        <div class="h-12 bg-gray-800 flex items-center px-4 shadow-sm">
+            <div class="flex items-center">
+                <h2 class="font-bold text-white">EchoRoom</h2>
+                <span class="ml-3 text-xs text-green-400">
+                    <i class="fas fa-circle online-indicator"></i> Online
+                </span>
+            </div>
+            <div class="ml-auto flex items-center space-x-4">
+                <div class="flex items-center">
+                    <div class="relative">
+                        <img id="userAvatar" src="https://picsum.photos/seed/default/32/32.jpg" alt="User" class="w-8 h-8 rounded-full">
+                        <div id="userStatus" class="status-indicator status-online"></div>
+                    </div>
+                    <div class="ml-2">
+                        <div class="font-semibold text-sm" id="userDisplayName">User</div>
+                    </div>
+                </div>
+                <button onclick="leaveChat()" class="text-gray-400 hover:text-white">
+                    <i class="fas fa-sign-out-alt"></i>
+                </button>
+            </div>
+        </div>
+        
+        <!-- Chat Messages -->
+        <div id="chatMessages" class="flex-1 overflow-y-auto p-4 scrollbar-thin">
+            <div class="text-center text-gray-400 mt-8">
+                Welcome to EchoRoom! Messages will appear here.
+            </div>
+        </div>
+        
+        <!-- Message Input -->
+        <div class="p-4 bg-gray-800">
+            <div class="flex items-center bg-gray-700 rounded-lg">
+                <input id="messageInput" type="text" placeholder="Send a message" class="flex-1 bg-transparent px-4 py-3 focus:outline-none" onkeypress="handleMessageKeyPress(event)">
+                <button onclick="sendMessage()" class="text-gray-400 hover:text-white px-3">
+                    <i class="fas fa-paper-plane"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Simple Chat System using localStorage and BroadcastChannel
+        class ChatSystem {
+            constructor() {
+                this.broadcastChannel = new BroadcastChannel('echoroom_chat');
+                this.tabId = this.generateTabId();
+                this.currentUser = null;
+                
+                // Initialize database
+                this.db = {
+                    messages: JSON.parse(localStorage.getItem('echoroomMessages')) || [],
+                    onlineUsers: JSON.parse(localStorage.getItem('echoroomOnlineUsers')) || {},
+                    users: JSON.parse(localStorage.getItem('echoroomUsers')) || []
+                };
+                
+                // Setup event listeners
+                this.setupEventListeners();
+                
+                // Start real-time simulation
+                this.startRealtimeSimulation();
+            }
+
+            generateTabId() {
+                return 'tab_' + Math.random().toString(36).substr(2, 9);
+            }
+
+            setupEventListeners() {
+                // Listen for messages from other tabs
+                this.broadcastChannel.onmessage = (event) => {
+                    const { type, data, fromTab } = event.data;
+                    
+                    if (fromTab !== this.tabId) {
+                        this.handleBroadcastMessage(type, data);
+                    }
+                };
+
+                // Listen for storage changes (for cross-tab sync)
+                window.addEventListener('storage', (e) => {
+                    if (e.key === 'echoroomMessages') {
+                        this.db.messages = JSON.parse(e.newValue || '[]');
+                        this.updateUI();
+                    } else if (e.key === 'echoroomOnlineUsers') {
+                        this.db.onlineUsers = JSON.parse(e.newValue || '{}');
+                    } else if (e.key === 'echoroomUsers') {
+                        this.db.users = JSON.parse(e.newValue || '[]');
+                    }
+                });
+            }
+
+            handleBroadcastMessage(type, data) {
+                switch(type) {
+                    case 'NEW_MESSAGE':
+                        this.handleNewMessage(data);
+                        break;
+                    case 'NEW_USER':
+                        this.handleNewUser(data);
+                        break;
+                }
+            }
+
+            // User Management
+            createUser(userData) {
+                // Check if username is already taken
+                if (this.db.users.some(user => user.username === userData.username)) {
+                    throw new Error('Username is already taken');
+                }
+                
+                const newUser = {
+                    id: this.generateId(),
+                    ...userData,
+                    avatar: `https://picsum.photos/seed/${userData.username}/80/80.jpg`,
+                    status: 'online',
+                    joinedAt: Date.now()
+                };
+
+                // Add to users list
+                this.db.users.push(newUser);
+                
+                // Add to online users
+                this.db.onlineUsers[newUser.id] = Date.now();
+                
+                this.save();
+                
+                // Broadcast new user to other tabs
+                this.broadcastChannel.postMessage({
+                    type: 'NEW_USER',
+                    data: { user: newUser },
+                    fromTab: this.tabId
+                });
+                
+                return newUser;
+            }
+
+            authenticateUser(username, password) {
+                const user = this.db.users.find(user => user.username === username && user.password === password);
+                if (!user) {
+                    throw new Error('Invalid username or password');
+                }
+                
+                // Update user status to online
+                this.db.onlineUsers[user.id] = Date.now();
+                this.save();
+                
+                return user;
+            }
+
+            handleNewUser(data) {
+                const { user } = data;
+                
+                // Check if user already exists
+                if (!this.db.users.some(u => u.id === user.id)) {
+                    this.db.users.push(user);
+                    this.save();
+                }
+                
+                // Add to online users
+                this.db.onlineUsers[user.id] = Date.now();
+                this.save();
+            }
+
+            removeUser(userId) {
+                delete this.db.onlineUsers[userId];
+                this.save();
+            }
+
+            // Message System
+            sendMessage(messageData) {
+                const newMessage = {
+                    id: this.generateId(),
+                    ...messageData,
+                    timestamp: Date.now(),
+                    tabId: this.tabId
+                };
+
+                this.db.messages.push(newMessage);
+                this.save();
+                
+                // Broadcast to other tabs
+                this.broadcastChannel.postMessage({
+                    type: 'NEW_MESSAGE',
+                    data: { message: newMessage },
+                    fromTab: this.tabId
+                });
+                
+                // Update UI immediately for sender
+                this.updateUI();
+                
+                return newMessage;
+            }
+
+            handleNewMessage(data) {
+                const { message } = data;
+                
+                // Check if message already exists
+                if (!this.db.messages.some(m => m.id === message.id)) {
+                    this.db.messages.push(message);
+                    this.save();
+                    this.updateUI();
+                }
+            }
+
+            // Real-time Simulation
+            startRealtimeSimulation() {
+                // Update online users
+                setInterval(() => {
+                    this.updateOnlineUsers();
+                }, 5000);
+            }
+
+            updateOnlineUsers() {
+                const now = Date.now();
+                Object.keys(this.db.onlineUsers).forEach(userId => {
+                    if (now - this.db.onlineUsers[userId] > 30000) {
+                        delete this.db.onlineUsers[userId];
+                    }
+                });
+                
+                // Add current user
+                if (this.currentUser) {
+                    this.db.onlineUsers[this.currentUser.id] = now;
+                }
+                
+                this.save();
+            }
+
+            updateUI() {
+                loadMessages();
+            }
+
+            // Utility Functions
+            generateId() {
+                return Math.random().toString(36).substr(2, 9);
+            }
+
+            getUserById(userId) {
+                return this.db.users.find(user => user.id === userId);
+            }
+
+            isUsernameTaken(username) {
+                return this.db.users.some(user => user.username === username);
+            }
+
+            save() {
+                localStorage.setItem('echoroomMessages', JSON.stringify(this.db.messages));
+                localStorage.setItem('echoroomOnlineUsers', JSON.stringify(this.db.onlineUsers));
+                localStorage.setItem('echoroomUsers', JSON.stringify(this.db.users));
+            }
+        }
+
+        // Initialize Chat System
+        const chatSystem = new ChatSystem();
+        let currentUser = null;
+
+        // Toggle between login and signup forms
+        function toggleForm() {
+            const loginForm = document.getElementById('loginForm');
+            const signupForm = document.getElementById('signupForm');
+            
+            loginForm.classList.toggle('hidden');
+            signupForm.classList.toggle('hidden');
+            
+            // Clear error messages
+            document.getElementById('usernameError').classList.add('hidden');
+            document.getElementById('passwordError').classList.add('hidden');
+        }
+
+        // Sign up new user
+        function signup() {
+            const username = document.getElementById('signupUsername').value.trim();
+            const password = document.getElementById('signupPassword').value;
+            const confirmPassword = document.getElementById('confirmPassword').value;
+            const usernameError = document.getElementById('usernameError');
+            const passwordError = document.getElementById('passwordError');
+            
+            // Reset error messages
+            usernameError.classList.add('hidden');
+            passwordError.classList.add('hidden');
+            
+            // Validate inputs
+            if (!username || !password || !confirmPassword) {
+                alert('Please fill in all fields');
+                return;
+            }
+            
+            // Check if passwords match
+            if (password !== confirmPassword) {
+                passwordError.classList.remove('hidden');
+                return;
+            }
+            
+            // Check if username is taken
+            if (chatSystem.isUsernameTaken(username)) {
+                usernameError.classList.remove('hidden');
+                return;
+            }
+            
+            try {
+                // Create user
+                currentUser = chatSystem.createUser({ username, password });
+                
+                // Show chat app
+                document.getElementById('loginScreen').classList.add('hidden');
+                document.getElementById('chatApp').classList.remove('hidden');
+                
+                // Update user info
+                document.getElementById('userDisplayName').textContent = currentUser.username;
+                document.getElementById('userAvatar').src = currentUser.avatar;
+                
+                // Load messages
+                loadMessages();
+                
+                // Clear form
+                document.getElementById('signupUsername').value = '';
+                document.getElementById('signupPassword').value = '';
+                document.getElementById('confirmPassword').value = '';
+            } catch (error) {
+                alert(error.message);
+            }
+        }
+
+        // Login existing user
+        function login() {
+            const username = document.getElementById('loginUsername').value.trim();
+            const password = document.getElementById('loginPassword').value;
+            
+            if (!username || !password) {
+                alert('Please enter both username and password');
+                return;
+            }
+            
+            try {
+                // Authenticate user
+                currentUser = chatSystem.authenticateUser(username, password);
+                
+                // Show chat app
+                document.getElementById('loginScreen').classList.add('hidden');
+                document.getElementById('chatApp').classList.remove('hidden');
+                
+                // Update user info
+                document.getElementById('userDisplayName').textContent = currentUser.username;
+                document.getElementById('userAvatar').src = currentUser.avatar;
+                
+                // Load messages
+                loadMessages();
+                
+                // Clear form
+                document.getElementById('loginUsername').value = '';
+                document.getElementById('loginPassword').value = '';
+            } catch (error) {
+                alert(error.message);
+            }
+        }
+
+        // Leave chat
+        function leaveChat() {
+            if (currentUser) {
+                chatSystem.removeUser(currentUser.id);
+            }
+            
+            // Show login screen
+            document.getElementById('chatApp').classList.add('hidden');
+            document.getElementById('loginScreen').classList.remove('hidden');
+            
+            // Clear forms
+            document.getElementById('loginUsername').value = '';
+            document.getElementById('loginPassword').value = '';
+            document.getElementById('signupUsername').value = '';
+            document.getElementById('signupPassword').value = '';
+            document.getElementById('confirmPassword').value = '';
+            
+            // Reset error messages
+            document.getElementById('usernameError').classList.add('hidden');
+            document.getElementById('passwordError').classList.add('hidden');
+            
+            // Reset current user
+            currentUser = null;
+        }
+
+        // Load messages
+        function loadMessages() {
+            const chatMessages = document.getElementById('chatMessages');
+            chatMessages.innerHTML = '';
+            
+            if (chatSystem.db.messages.length === 0) {
+                chatMessages.innerHTML = '<div class="text-center text-gray-400 mt-8">No messages yet. Start the conversation!</div>';
+                return;
+            }
+            
+            // Group messages by date for better readability
+            let lastDate = null;
+            chatSystem.db.messages.forEach(msg => {
+                const msgDate = new Date(msg.timestamp).toDateString();
+                
+                // Add date separator if date changed
+                if (lastDate !== msgDate) {
+                    const dateSeparator = document.createElement('div');
+                    dateSeparator.className = 'text-center text-gray-500 text-xs my-4';
+                    dateSeparator.textContent = msgDate;
+                    chatMessages.appendChild(dateSeparator);
+                    lastDate = msgDate;
+                }
+                
+                const messageDiv = document.createElement('div');
+                const isOwnMessage = msg.userId === currentUser?.id;
+                const isSystemMessage = msg.isSystem;
+                
+                if (isSystemMessage) {
+                    messageDiv.className = 'text-center text-gray-400 italic my-2';
+                    messageDiv.textContent = msg.content;
+                } else if (isOwnMessage) {
+                    messageDiv.className = 'flex items-start mb-4 justify-end';
+                    messageDiv.innerHTML = `
+                        <div class="flex items-end max-w-xs lg:max-w-md">
+                            <div class="message-own rounded-lg p-3">
+                                <div class="flex items-baseline">
+                                    <span class="text-xs text-gray-200 mr-2">${new Date(msg.timestamp).toLocaleTimeString()}</span>
+                                </div>
+                                <div class="text-white">${msg.content}</div>
+                            </div>
+                        </div>
+                        <img src="${msg.avatar}" alt="${msg.username}" class="w-8 h-8 rounded-full ml-2">
+                    `;
+                } else {
+                    messageDiv.className = 'flex items-start mb-4 message-hover message-new';
+                    messageDiv.innerHTML = `
+                        <img src="${msg.avatar}" alt="${msg.username}" class="w-10 h-10 rounded-full mr-3">
+                        <div class="flex-1">
+                            <div class="flex items-baseline">
+                                <span class="font-semibold mr-2">${msg.username}</span>
+                                <span class="message-timestamp text-xs text-gray-400">${new Date(msg.timestamp).toLocaleTimeString()}</span>
+                            </div>
+                            <div class="text-gray-200">${msg.content}</div>
+                        </div>
+                    `;
+                }
+                
+                chatMessages.appendChild(messageDiv);
+            });
+            
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        // Send message
+        function sendMessage() {
+            const messageInput = document.getElementById('messageInput');
+            const content = messageInput.value.trim();
+            
+            if (!content || !currentUser) return;
+            
+            try {
+                chatSystem.sendMessage({
+                    userId: currentUser.id,
+                    username: currentUser.username,
+                    avatar: currentUser.avatar,
+                    content: content
+                });
+                
+                messageInput.value = '';
+            } catch (error) {
+                console.error("Error sending message:", error);
+                alert(error.message);
+            }
+        }
+
+        // Handle message key press
+        function handleMessageKeyPress(event) {
+            if (event.key === 'Enter' && !event.shiftKey) {
+                event.preventDefault();
+                sendMessage();
+            }
+        }
+    </script>
+</body>
+</html>
